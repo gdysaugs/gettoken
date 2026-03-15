@@ -565,32 +565,9 @@ body {
   --button-end: #e09f2c;
 }
 
-.price-card--subscription {
-  grid-column: 1 / -1;
-  --card-line: #b24a4a;
-  --card-top: rgba(207, 78, 99, 0.3);
-  --kind-bg: rgba(241, 138, 156, 0.2);
-  --kind-line: #ffa7b5;
-  --button-start: #ca4367;
-  --button-end: #ff6a58;
-  --button-border: rgba(255, 185, 196, 0.7);
-}
-
-.price-card--subscription h3 {
-  font-size: 1.3rem;
-}
-
-.price-card--subscription .price-note {
-  font-size: 1.24rem;
-}
-
 @media (max-width: 980px) {
   .purchase-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .price-card--subscription {
-    grid-column: 1 / -1;
   }
 }
 
@@ -612,10 +589,6 @@ body {
   .purchase-grid {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-
-  .price-card--subscription {
-    grid-column: auto;
   }
 
   .price-note {

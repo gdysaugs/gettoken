@@ -8,8 +8,6 @@ const CORS_HEADERS = {
 
 const SIGNATURE_TOLERANCE_SECONDS = 300;
 const APP_TAG = "gettoken";
-const PREMIUM_EVENT_REASON = "premium_subscription_status";
-const PREMIUM_ACTIVE_STATUSES = new Set(["active", "trialing"]);
 
 function webhookJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -129,9 +127,13 @@ function extractGrantPayload(event) {
     return null;
   }
 
-  const mode = String(session.mode || metadata.mode || "payment");
-  const paymentStatus = String(session.payment_status || "");
-  if (mode === "payment" && paymentStatus && paymentStatus !== "paid") {
+  const mode = String(session.mode || metadata.mode || "payment").toLowerCase();
+  if (mode !== "payment") {
+    return null;
+  }
+
+  const paymentStatus = String(session.payment_status || "").toLowerCase();
+  if (paymentStatus && paymentStatus !== "paid") {
     return null;
   }
 
@@ -153,85 +155,10 @@ function extractGrantPayload(event) {
     userId,
     email,
     tickets: Math.floor(tickets),
-    mode,
-    paymentStatus,
     sessionId: String(session.id || ""),
-    subscriptionId: String(session.subscription || ""),
     planId: String(metadata.plan_id || ""),
     priceId: String(metadata.price_id || "")
   };
-}
-
-function normalizeSubscriptionStatus(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function isPremiumActiveStatus(value) {
-  const status = normalizeSubscriptionStatus(value);
-  return PREMIUM_ACTIVE_STATUSES.has(status);
-}
-
-function extractPremiumPayloadFromCheckout(grant, event) {
-  if (!grant || grant.mode !== "subscription") {
-    return null;
-  }
-
-  return {
-    userId: grant.userId,
-    email: grant.email,
-    active: true,
-    status: "active",
-    eventType: String(event?.type || "checkout.session.completed"),
-    eventId: String(event?.id || ""),
-    eventCreated: Number(event?.created || 0),
-    subscriptionId: grant.subscriptionId || "",
-    sessionId: grant.sessionId || ""
-  };
-}
-
-function extractPremiumPayloadFromSubscriptionEvent(event) {
-  const supportedTypes = new Set([
-    "customer.subscription.created",
-    "customer.subscription.updated",
-    "customer.subscription.deleted"
-  ]);
-  if (!event || !supportedTypes.has(String(event.type || ""))) {
-    return null;
-  }
-
-  const subscription = event.data?.object || {};
-  const metadata = subscription.metadata || {};
-  if (String(metadata.app || "") !== APP_TAG) {
-    return null;
-  }
-
-  const userId = String(metadata.user_id || "").trim();
-  const email = String(metadata.email || "").trim();
-  if (!userId || !email) {
-    return null;
-  }
-
-  const status = normalizeSubscriptionStatus(subscription.status);
-  const active = isPremiumActiveStatus(status);
-
-  return {
-    userId,
-    email,
-    active,
-    status,
-    eventType: String(event.type || ""),
-    eventId: String(event.id || ""),
-    eventCreated: Number(event.created || 0),
-    subscriptionId: String(subscription.id || ""),
-    customerId: String(subscription.customer || "")
-  };
-}
-
-function resolvePremiumPayload(event, grantPayload) {
-  return (
-    extractPremiumPayloadFromSubscriptionEvent(event) ||
-    extractPremiumPayloadFromCheckout(grantPayload, event)
-  );
 }
 
 async function grantTickets(env, grant) {
@@ -250,7 +177,7 @@ async function grantTickets(env, grant) {
       p_reason: "stripe_purchase",
       p_metadata: {
         source: "gettoken",
-        mode: grant.mode,
+        mode: "payment",
         session_id: grant.sessionId || null,
         plan_id: grant.planId || null,
         price_id: grant.priceId || null,
@@ -286,79 +213,6 @@ async function grantTickets(env, grant) {
   };
 }
 
-async function upsertPremiumStatus(env, premium) {
-  const usageId = `premium_status:${premium.userId}`;
-
-  const currentResponse = await fetch(
-    supabaseUrl(env, `/rest/v1/ticket_events?usage_id=eq.${encodeURIComponent(usageId)}&select=delta,metadata&limit=1`),
-    {
-      method: "GET",
-      headers: serviceHeaders(env)
-    }
-  );
-  const currentText = await currentResponse.text();
-  const currentPayload = await parseJsonSafe(currentText);
-  if (!currentResponse.ok) {
-    const message = extractErrorMessage(
-      currentPayload || currentText,
-      `premium state fetch failed (${currentResponse.status})`
-    );
-    throw new ApiError(500, message);
-  }
-
-  const currentRow = Array.isArray(currentPayload) ? currentPayload[0] : null;
-  const currentCreated = Number(currentRow?.metadata?.event_created || 0);
-  const incomingCreated = Number(premium.eventCreated || 0);
-  if (currentCreated > 0 && incomingCreated > 0 && incomingCreated < currentCreated) {
-    return {
-      usageId,
-      active: Number(currentRow?.delta || 0) > 0,
-      ignoredStaleEvent: true
-    };
-  }
-
-  const response = await fetch(supabaseUrl(env, "/rest/v1/ticket_events?on_conflict=usage_id"), {
-    method: "POST",
-    headers: {
-      ...serviceHeaders(env),
-      Prefer: "resolution=merge-duplicates,return=representation"
-    },
-    body: JSON.stringify({
-      usage_id: usageId,
-      email: premium.email,
-      user_id: premium.userId,
-      delta: premium.active ? 1 : -1,
-      reason: PREMIUM_EVENT_REASON,
-      metadata: {
-        source: "gettoken",
-        provider: "stripe",
-        active: Boolean(premium.active),
-        subscription_status: premium.status || null,
-        subscription_id: premium.subscriptionId || null,
-        customer_id: premium.customerId || null,
-        session_id: premium.sessionId || null,
-        event_type: premium.eventType || null,
-        event_id: premium.eventId || null,
-        event_created: Number.isFinite(incomingCreated) ? incomingCreated : 0,
-        updated_at: new Date().toISOString()
-      }
-    })
-  });
-
-  const text = await response.text();
-  const payload = await parseJsonSafe(text);
-  if (!response.ok) {
-    const message = extractErrorMessage(payload || text, `premium upsert failed (${response.status})`);
-    throw new ApiError(500, message);
-  }
-
-  const row = Array.isArray(payload) ? payload[0] : payload;
-  return {
-    usageId,
-    active: Number(row?.delta || 0) > 0
-  };
-}
-
 export const onRequestOptions = () =>
   new Response(null, {
     status: 204,
@@ -378,35 +232,19 @@ export async function onRequestPost(context) {
 
     const event = body ? JSON.parse(body) : null;
     const grantPayload = extractGrantPayload(event);
-    const premiumPayload = resolvePremiumPayload(event, grantPayload);
 
-    if (!grantPayload && !premiumPayload) {
+    if (!grantPayload) {
       return webhookJson({ received: true, ignored: true });
     }
 
-    let ticketResult = {
-      granted: 0,
-      skipped: true,
-      alreadyGranted: false,
-      ticketsLeft: null
-    };
-    if (grantPayload) {
-      ticketResult = await grantTickets(context.env, grantPayload);
-    }
-
-    let premiumResult = null;
-    if (premiumPayload) {
-      premiumResult = await upsertPremiumStatus(context.env, premiumPayload);
-    }
+    const ticketResult = await grantTickets(context.env, grantPayload);
 
     return webhookJson({
       received: true,
       granted: ticketResult.granted,
       skipped: ticketResult.skipped,
       duplicate: ticketResult.alreadyGranted,
-      ticketsLeft: ticketResult.ticketsLeft ?? null,
-      premiumUpdated: Boolean(premiumResult),
-      premiumActive: premiumResult?.active ?? null
+      ticketsLeft: ticketResult.ticketsLeft ?? null
     });
   } catch (error) {
     return respondError(error);

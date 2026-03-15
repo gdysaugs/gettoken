@@ -35,14 +35,6 @@ const PLAN_CONFIG = Object.freeze([
     tickets: 380,
     mode: "payment",
     priceId: "price_1TB7nGAgotpEK374zmFlkg89"
-  },
-  {
-    id: "subscription",
-    label: "Subscription",
-    amountYen: null,
-    tickets: 0,
-    mode: "subscription",
-    priceId: "price_1TB7qtAgotpEK374tZxIcjxm"
   }
 ]);
 
@@ -94,13 +86,43 @@ function listPlans() {
   }));
 }
 
-async function createCheckoutSession(env, user, plan, request) {
-  const stripeKey = requireEnv(env, "STRIPE_SECRET_KEY");
+async function parseJsonSafe(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function extractStripeErrorMessage(payload, fallback) {
+  return payload?.error?.message || payload?.message || fallback;
+}
+
+async function stripePostForm(stripeKey, path, params) {
+  const response = await fetch(`https://api.stripe.com${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${stripeKey}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: params.toString()
+  });
+  const text = await response.text();
+  const payload = await parseJsonSafe(text);
+  if (!response.ok) {
+    const message = extractStripeErrorMessage(payload, `Stripe request failed (${response.status})`);
+    throw new ApiError(response.status >= 500 ? 500 : 400, message);
+  }
+  return payload || {};
+}
+
+async function createCheckoutSession(env, user, plan, request, stripeKey) {
   const successUrl = getSuccessUrl(env, request);
   const cancelUrl = getCancelUrl(env, request);
 
   const params = new URLSearchParams();
-  params.set("mode", plan.mode);
+  params.set("mode", "payment");
   params.set("success_url", successUrl);
   params.set("cancel_url", cancelUrl);
   params.set("line_items[0][price]", plan.priceId);
@@ -112,39 +134,10 @@ async function createCheckoutSession(env, user, plan, request) {
   params.set("metadata[tickets]", String(plan.tickets));
   params.set("metadata[plan_id]", plan.id);
   params.set("metadata[price_id]", plan.priceId);
-  params.set("metadata[mode]", plan.mode);
+  params.set("metadata[mode]", "payment");
   params.set("metadata[app]", APP_TAG);
-  if (plan.mode === "subscription") {
-    params.set("subscription_data[metadata][user_id]", user.id);
-    params.set("subscription_data[metadata][email]", user.email);
-    params.set("subscription_data[metadata][plan_id]", plan.id);
-    params.set("subscription_data[metadata][price_id]", plan.priceId);
-    params.set("subscription_data[metadata][app]", APP_TAG);
-    params.set("subscription_data[metadata][premium]", "true");
-  }
 
-  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${stripeKey}`,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: params.toString()
-  });
-
-  const bodyText = await stripeResponse.text();
-  let body = null;
-  try {
-    body = bodyText ? JSON.parse(bodyText) : null;
-  } catch {
-    body = null;
-  }
-
-  if (!stripeResponse.ok) {
-    const errorMessage = body?.error?.message || "Failed to create Stripe checkout session";
-    throw new ApiError(500, errorMessage);
-  }
-
+  const body = await stripePostForm(stripeKey, "/v1/checkout/sessions", params);
   if (!body?.url) {
     throw new ApiError(500, "Stripe did not return checkout URL");
   }
@@ -166,7 +159,8 @@ export async function onRequestPost(context) {
     await getOrCreateTicketRow(context.env, user);
     const payload = await context.request.json().catch(() => ({}));
     const plan = resolvePlan(payload.planId);
-    const url = await createCheckoutSession(context.env, user, plan, context.request);
+    const stripeKey = requireEnv(context.env, "STRIPE_SECRET_KEY");
+    const url = await createCheckoutSession(context.env, user, plan, context.request, stripeKey);
     return json({ url });
   } catch (error) {
     return respondError(error);

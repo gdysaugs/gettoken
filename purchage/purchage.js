@@ -7,7 +7,7 @@ const planMap = new Map();
 
 window.addEventListener("DOMContentLoaded", () => {
   init().catch((error) => {
-    showFlash(error?.message || "åˆæœŸåŒ–ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
+    showFlash(error?.message || "‰Šú‰»‚ÉŽ¸”s‚µ‚Ü‚µ‚½B", true);
   });
 });
 
@@ -16,7 +16,7 @@ async function init() {
   bindEvents();
 
   if (!window.supabase || !window.supabase.createClient) {
-    throw new Error("Supabase SDK ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
+    throw new Error("Supabase SDK ‚Ì“Ç‚Ýž‚Ý‚ÉŽ¸”s‚µ‚Ü‚µ‚½B");
   }
 
   const config = await fetchPublicConfig();
@@ -58,7 +58,7 @@ async function fetchPublicConfig() {
   const response = await fetch("/api/public-config", { method: "GET" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload.error || "è¨­å®šã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
+    throw new Error(payload.error || "Ý’è‚ÌŽæ“¾‚ÉŽ¸”s‚µ‚Ü‚µ‚½B");
   }
   return payload;
 }
@@ -71,7 +71,7 @@ async function exchangeCodeIfNeeded() {
 
   const { error } = await supabaseClient.auth.exchangeCodeForSession(window.location.href);
   if (error) {
-    throw new Error(`ãƒ­ã‚°ã‚¤ãƒ³å‡¦ç†ã«å¤±æ•—ã—ã¾ã—ãŸ: ${error.message}`);
+    throw new Error(`ƒƒOƒCƒ“ˆ—‚ÉŽ¸”s‚µ‚Ü‚µ‚½: ${error.message}`);
   }
 
   const cleaned = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
@@ -83,7 +83,7 @@ async function loadPlans() {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok || !Array.isArray(payload.plans)) {
-    throw new Error(payload.error || "è³¼å…¥ãƒ—ãƒ©ãƒ³ã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
+    throw new Error(payload.error || "w“üƒvƒ‰ƒ“‚ÌŽæ“¾‚ÉŽ¸”s‚µ‚Ü‚µ‚½B");
   }
 
   planMap.clear();
@@ -96,9 +96,9 @@ function showCheckoutResultNotice() {
   const params = new URLSearchParams(window.location.search);
   const status = params.get("checkout");
   if (status === "success") {
-    showFlash("æ±ºæ¸ˆãŒå®Œäº†ã—ã¾ã—ãŸã€‚ãƒˆãƒ¼ã‚¯ãƒ³åæ˜ ã¾ã§æ•°ç§’ã‹ã‹ã‚‹å ´åˆãŒã‚ã‚Šã¾ã™ã€‚");
+    showFlash("ŒˆÏ‚ªŠ®—¹‚µ‚Ü‚µ‚½Bƒg[ƒNƒ“”½‰f‚Ü‚Å”•b‚©‚©‚éê‡‚ª‚ ‚è‚Ü‚·B");
   } else if (status === "cancel") {
-    showFlash("æ±ºæ¸ˆã‚’ã‚­ãƒ£ãƒ³ã‚»ãƒ«ã—ã¾ã—ãŸã€‚", true);
+    showFlash("ŒˆÏ‚ðƒLƒƒƒ“ƒZƒ‹‚µ‚Ü‚µ‚½B", true);
   }
 }
 
@@ -117,7 +117,7 @@ async function onGoogleLogin() {
       throw error;
     }
   } catch (error) {
-    showFlash(error?.message || "Google ãƒ­ã‚°ã‚¤ãƒ³ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
+    showFlash(error?.message || "Google ƒƒOƒCƒ“‚ÉŽ¸”s‚µ‚Ü‚µ‚½B", true);
     ui.googleLoginBtn.disabled = false;
   }
 }
@@ -134,7 +134,7 @@ async function onLogout() {
   clearSupabaseLocalSession();
   currentSession = null;
   applyAuthState();
-  showFlash("ãƒ­ã‚°ã‚¢ã‚¦ãƒˆã—ã¾ã—ãŸã€‚");
+  showFlash("ƒƒOƒAƒEƒg‚µ‚Ü‚µ‚½B");
 }
 
 async function onPlanPurchase(button) {
@@ -144,40 +144,26 @@ async function onPlanPurchase(button) {
   const plan = planMap.get(planId);
 
   if (!currentSession) {
-    showFlash("è³¼å…¥ã«ã¯ãƒ­ã‚°ã‚¤ãƒ³ãŒå¿…è¦ã§ã™ã€‚", true);
+    showFlash("w“ü‚É‚ÍƒƒOƒCƒ“‚ª•K—v‚Å‚·B", true);
     return;
   }
 
   if (!plan || !plan.enabled) {
-    showFlash("ã“ã®ãƒ—ãƒ©ãƒ³ã¯ç¾åœ¨åˆ©ç”¨ã§ãã¾ã›ã‚“ã€‚", true);
+    showFlash("‚±‚Ìƒvƒ‰ƒ“‚ÍŒ»Ý—˜—p‚Å‚«‚Ü‚¹‚ñB", true);
     return;
   }
 
   button.disabled = true;
 
   try {
-    const session = (await supabaseClient.auth.getSession()).data.session;
-    if (!session?.access_token) {
-      throw new Error("èªè¨¼ã‚»ãƒƒã‚·ãƒ§ãƒ³ãŒã‚ã‚Šã¾ã›ã‚“ã€‚å†ãƒ­ã‚°ã‚¤ãƒ³ã—ã¦ãã ã•ã„ã€‚");
-    }
-
-    const response = await fetch("/api/stripe/checkout", {
+    const payload = await callAuthedApi("/api/stripe/checkout", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-        "Content-Type": "application/json"
-      },
       body: JSON.stringify({ planId })
     });
-
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.url) {
-      throw new Error(payload.error || "æ±ºæ¸ˆãƒšãƒ¼ã‚¸ã®ä½œæˆã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
-    }
-
+    if (!payload?.url) throw new Error("ŒˆÏƒy[ƒW‚Ìì¬‚ÉŽ¸”s‚µ‚Ü‚µ‚½B");
     window.location.assign(payload.url);
   } catch (error) {
-    showFlash(error?.message || "è³¼å…¥é–‹å§‹ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
+    showFlash(error?.message || "w“üŠJŽn‚ÉŽ¸”s‚µ‚Ü‚µ‚½B", true);
     applyAuthState();
   }
 }
@@ -187,14 +173,14 @@ function applyAuthState() {
   const isAuthed = Boolean(email);
 
   if (!isAuthed) {
-    ui.userState.textContent = "æœªãƒ­ã‚°ã‚¤ãƒ³";
+    ui.userState.textContent = "–¢ƒƒOƒCƒ“";
     ui.googleLoginBtn.disabled = false;
-    ui.googleLoginBtn.textContent = "Googleã§ãƒ­ã‚°ã‚¤ãƒ³/ç™»éŒ²";
+    ui.googleLoginBtn.textContent = "Google‚ÅƒƒOƒCƒ“/“o˜^";
     ui.logoutBtn.classList.add("hidden");
   } else {
-    ui.userState.textContent = `ãƒ­ã‚°ã‚¤ãƒ³ä¸­: ${email}`;
+    ui.userState.textContent = `ƒƒOƒCƒ“’†: ${email}`;
     ui.googleLoginBtn.disabled = true;
-    ui.googleLoginBtn.textContent = "ãƒ­ã‚°ã‚¤ãƒ³æ¸ˆã¿";
+    ui.googleLoginBtn.textContent = "ƒƒOƒCƒ“Ï‚Ý";
     ui.logoutBtn.classList.remove("hidden");
   }
 
@@ -210,19 +196,43 @@ function updatePlanButtons() {
 
     if (!plan || !plan.enabled) {
       button.disabled = true;
-      button.textContent = "æº–å‚™ä¸­";
+      button.textContent = "€”õ’†";
       return;
     }
 
     if (!isAuthed) {
       button.disabled = true;
-      button.textContent = "ãƒ­ã‚°ã‚¤ãƒ³ã—ã¦è³¼å…¥";
+      button.textContent = "ƒƒOƒCƒ“‚µ‚Äw“ü";
       return;
     }
 
     button.disabled = false;
-    button.textContent = plan.mode === "subscription" ? "ã‚µãƒ–ã‚¹ã‚¯ç™»éŒ²" : "ã“ã®ãƒ—ãƒ©ãƒ³ã‚’è³¼å…¥";
+    button.textContent = "‚±‚Ìƒvƒ‰ƒ“‚ðw“ü";
   });
+}
+
+async function callAuthedApi(path, init = {}) {
+  const session = (await supabaseClient.auth.getSession()).data.session;
+  if (!session?.access_token) {
+    throw new Error("”FØƒZƒbƒVƒ‡ƒ“‚ª‚ ‚è‚Ü‚¹‚ñBÄƒƒOƒCƒ“‚µ‚Ä‚­‚¾‚³‚¢B");
+  }
+
+  const headers = {
+    Authorization: `Bearer ${session.access_token}`
+  };
+  if (init.body) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const response = await fetch(path, {
+    ...init,
+    headers
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+  }
+  return payload;
 }
 
 function clearSupabaseLocalSession() {
