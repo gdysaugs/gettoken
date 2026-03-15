@@ -1,13 +1,15 @@
-let supabaseClient = null;
+ï»¿let supabaseClient = null;
 let currentSession = null;
 let supabaseProjectRef = "";
+let currentTickets = null;
+let isTicketLoading = false;
 
 const ui = {};
 const planMap = new Map();
 
 window.addEventListener("DOMContentLoaded", () => {
   init().catch((error) => {
-    showFlash(error?.message || "‰Šú‰»‚É¸”s‚µ‚Ü‚µ‚½B", true);
+    showFlash(error?.message || "åˆæœŸåŒ–ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
   });
 });
 
@@ -16,7 +18,7 @@ async function init() {
   bindEvents();
 
   if (!window.supabase || !window.supabase.createClient) {
-    throw new Error("Supabase SDK ‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½B");
+    throw new Error("Supabase SDK ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
   }
 
   const config = await fetchPublicConfig();
@@ -28,11 +30,21 @@ async function init() {
 
   const { data } = await supabaseClient.auth.getSession();
   currentSession = data.session;
-  applyAuthState();
+  if (currentSession) {
+    await refreshTicketBalance();
+  } else {
+    applyAuthState();
+  }
 
   supabaseClient.auth.onAuthStateChange((_event, session) => {
     currentSession = session;
-    applyAuthState();
+    if (!currentSession) {
+      currentTickets = null;
+      isTicketLoading = false;
+      applyAuthState();
+      return;
+    }
+    void refreshTicketBalance();
   });
 
   showCheckoutResultNotice();
@@ -58,7 +70,7 @@ async function fetchPublicConfig() {
   const response = await fetch("/api/public-config", { method: "GET" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload.error || "İ’è‚Ìæ“¾‚É¸”s‚µ‚Ü‚µ‚½B");
+    throw new Error(payload.error || "è¨­å®šã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
   }
   return payload;
 }
@@ -71,7 +83,7 @@ async function exchangeCodeIfNeeded() {
 
   const { error } = await supabaseClient.auth.exchangeCodeForSession(window.location.href);
   if (error) {
-    throw new Error(`ƒƒOƒCƒ“ˆ—‚É¸”s‚µ‚Ü‚µ‚½: ${error.message}`);
+    throw new Error(`ãƒ­ã‚°ã‚¤ãƒ³å‡¦ç†ã«å¤±æ•—ã—ã¾ã—ãŸ: ${error.message}`);
   }
 
   const cleaned = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
@@ -83,7 +95,7 @@ async function loadPlans() {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok || !Array.isArray(payload.plans)) {
-    throw new Error(payload.error || "w“üƒvƒ‰ƒ“‚Ìæ“¾‚É¸”s‚µ‚Ü‚µ‚½B");
+    throw new Error(payload.error || "è³¼å…¥ãƒ—ãƒ©ãƒ³ã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
   }
 
   planMap.clear();
@@ -96,9 +108,9 @@ function showCheckoutResultNotice() {
   const params = new URLSearchParams(window.location.search);
   const status = params.get("checkout");
   if (status === "success") {
-    showFlash("ŒˆÏ‚ªŠ®—¹‚µ‚Ü‚µ‚½Bƒg[ƒNƒ“”½‰f‚Ü‚Å”•b‚©‚©‚éê‡‚ª‚ ‚è‚Ü‚·B");
+    showFlash("æ±ºæ¸ˆãŒå®Œäº†ã—ã¾ã—ãŸã€‚ãƒˆãƒ¼ã‚¯ãƒ³åæ˜ ã¾ã§æ•°ç§’ã‹ã‹ã‚‹å ´åˆãŒã‚ã‚Šã¾ã™ã€‚");
   } else if (status === "cancel") {
-    showFlash("ŒˆÏ‚ğƒLƒƒƒ“ƒZƒ‹‚µ‚Ü‚µ‚½B", true);
+    showFlash("æ±ºæ¸ˆã‚’ã‚­ãƒ£ãƒ³ã‚»ãƒ«ã—ã¾ã—ãŸã€‚", true);
   }
 }
 
@@ -117,7 +129,7 @@ async function onGoogleLogin() {
       throw error;
     }
   } catch (error) {
-    showFlash(error?.message || "Google ƒƒOƒCƒ“‚É¸”s‚µ‚Ü‚µ‚½B", true);
+    showFlash(error?.message || "Google ãƒ­ã‚°ã‚¤ãƒ³ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
     ui.googleLoginBtn.disabled = false;
   }
 }
@@ -133,8 +145,34 @@ async function onLogout() {
 
   clearSupabaseLocalSession();
   currentSession = null;
+  currentTickets = null;
+  isTicketLoading = false;
   applyAuthState();
-  showFlash("ƒƒOƒAƒEƒg‚µ‚Ü‚µ‚½B");
+  showFlash("ãƒ­ã‚°ã‚¢ã‚¦ãƒˆã—ã¾ã—ãŸã€‚");
+}
+
+async function refreshTicketBalance() {
+  if (!currentSession) {
+    currentTickets = null;
+    isTicketLoading = false;
+    applyAuthState();
+    return;
+  }
+
+  isTicketLoading = true;
+  applyAuthState();
+
+  try {
+    const payload = await callAuthedApi("/api/tickets", { method: "GET" });
+    const nextTickets = Number(payload?.tickets);
+    currentTickets = Number.isFinite(nextTickets) ? nextTickets : 0;
+  } catch (error) {
+    currentTickets = null;
+    showFlash(error?.message || "æ‰€æŒãƒˆãƒ¼ã‚¯ãƒ³æ•°ã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
+  } finally {
+    isTicketLoading = false;
+    applyAuthState();
+  }
 }
 
 async function onPlanPurchase(button) {
@@ -144,12 +182,12 @@ async function onPlanPurchase(button) {
   const plan = planMap.get(planId);
 
   if (!currentSession) {
-    showFlash("w“ü‚É‚ÍƒƒOƒCƒ“‚ª•K—v‚Å‚·B", true);
+    showFlash("è³¼å…¥ã«ã¯ãƒ­ã‚°ã‚¤ãƒ³ãŒå¿…è¦ã§ã™ã€‚", true);
     return;
   }
 
   if (!plan || !plan.enabled) {
-    showFlash("‚±‚Ìƒvƒ‰ƒ“‚ÍŒ»İ—˜—p‚Å‚«‚Ü‚¹‚ñB", true);
+    showFlash("ã“ã®ãƒ—ãƒ©ãƒ³ã¯ç¾åœ¨åˆ©ç”¨ã§ãã¾ã›ã‚“ã€‚", true);
     return;
   }
 
@@ -160,10 +198,10 @@ async function onPlanPurchase(button) {
       method: "POST",
       body: JSON.stringify({ planId })
     });
-    if (!payload?.url) throw new Error("ŒˆÏƒy[ƒW‚Ìì¬‚É¸”s‚µ‚Ü‚µ‚½B");
+    if (!payload?.url) throw new Error("æ±ºæ¸ˆãƒšãƒ¼ã‚¸ã®ä½œæˆã«å¤±æ•—ã—ã¾ã—ãŸã€‚");
     window.location.assign(payload.url);
   } catch (error) {
-    showFlash(error?.message || "w“üŠJn‚É¸”s‚µ‚Ü‚µ‚½B", true);
+    showFlash(error?.message || "è³¼å…¥é–‹å§‹ã«å¤±æ•—ã—ã¾ã—ãŸã€‚", true);
     applyAuthState();
   }
 }
@@ -173,14 +211,19 @@ function applyAuthState() {
   const isAuthed = Boolean(email);
 
   if (!isAuthed) {
-    ui.userState.textContent = "–¢ƒƒOƒCƒ“";
+    ui.userState.textContent = "æœªãƒ­ã‚°ã‚¤ãƒ³";
     ui.googleLoginBtn.disabled = false;
-    ui.googleLoginBtn.textContent = "Google‚ÅƒƒOƒCƒ“/“o˜^";
+    ui.googleLoginBtn.textContent = "Googleã§ãƒ­ã‚°ã‚¤ãƒ³/ç™»éŒ²";
     ui.logoutBtn.classList.add("hidden");
   } else {
-    ui.userState.textContent = `ƒƒOƒCƒ“’†: ${email}`;
+    const ticketText = isTicketLoading
+      ? "æ‰€æŒãƒˆãƒ¼ã‚¯ãƒ³: å–å¾—ä¸­..."
+      : Number.isFinite(currentTickets)
+      ? `æ‰€æŒãƒˆãƒ¼ã‚¯ãƒ³: ${currentTickets}æš`
+      : "æ‰€æŒãƒˆãƒ¼ã‚¯ãƒ³: -";
+    ui.userState.textContent = `ãƒ­ã‚°ã‚¤ãƒ³ä¸­: ${email} / ${ticketText}`;
     ui.googleLoginBtn.disabled = true;
-    ui.googleLoginBtn.textContent = "ƒƒOƒCƒ“Ï‚İ";
+    ui.googleLoginBtn.textContent = "ãƒ­ã‚°ã‚¤ãƒ³æ¸ˆã¿";
     ui.logoutBtn.classList.remove("hidden");
   }
 
@@ -196,25 +239,25 @@ function updatePlanButtons() {
 
     if (!plan || !plan.enabled) {
       button.disabled = true;
-      button.textContent = "€”õ’†";
+      button.textContent = "æº–å‚™ä¸­";
       return;
     }
 
     if (!isAuthed) {
       button.disabled = true;
-      button.textContent = "ƒƒOƒCƒ“‚µ‚Äw“ü";
+      button.textContent = "ãƒ­ã‚°ã‚¤ãƒ³ã—ã¦è³¼å…¥";
       return;
     }
 
     button.disabled = false;
-    button.textContent = "‚±‚Ìƒvƒ‰ƒ“‚ğw“ü";
+    button.textContent = "ã“ã®ãƒ—ãƒ©ãƒ³ã‚’è³¼å…¥";
   });
 }
 
 async function callAuthedApi(path, init = {}) {
   const session = (await supabaseClient.auth.getSession()).data.session;
   if (!session?.access_token) {
-    throw new Error("”FØƒZƒbƒVƒ‡ƒ“‚ª‚ ‚è‚Ü‚¹‚ñBÄƒƒOƒCƒ“‚µ‚Ä‚­‚¾‚³‚¢B");
+    throw new Error("èªè¨¼ã‚»ãƒƒã‚·ãƒ§ãƒ³ãŒã‚ã‚Šã¾ã›ã‚“ã€‚å†ãƒ­ã‚°ã‚¤ãƒ³ã—ã¦ãã ã•ã„ã€‚");
   }
 
   const headers = {
