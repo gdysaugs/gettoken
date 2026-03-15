@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>トークン購入ページ | gettoken.uk</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./purchage.js" defer></script>
+  </head>
+  <body>
+    <main class="page purchase-page-wrap">
+      <section class="hero">
+        <h1>トークン購入ページ</h1>
+      </section>
+
+      <section class="panel purchase-login-panel">
+        <h2>ログイン</h2>
+        <p class="muted">購入前に Google ログインが必要です。</p>
+        <div class="purchase-login-actions">
+          <button id="purchaseGoogleLoginBtn" class="primary-btn" type="button">Googleでログイン/登録</button>
+          <button id="purchaseLogoutBtn" class="ghost-btn hidden" type="button">ログアウト</button>
+        </div>
+        <p id="purchaseUserState" class="muted purchase-user-state">未ログイン</p>
+      </section>
+
+      <section class="panel">
+        <h2>トークン購入</h2>
+        <p class="muted">購入完了後、該当アカウントのトークン残高に自動反映されます。</p>
+        <div class="purchase-grid">
+          <article class="price-card price-card--500">
+            <p class="price-kind">ONE-TIME</p>
+            <h3>500円プラン</h3>
+            <p class="muted">30トークン</p>
+            <p class="price-note">¥500</p>
+            <button class="primary-btn plan-buy-btn" data-plan-id="pack_500" type="button">このプランを購入</button>
+          </article>
+          <article class="price-card price-card--1000">
+            <p class="price-kind">ONE-TIME</p>
+            <h3>1000円プラン</h3>
+            <p class="muted">65トークン</p>
+            <p class="price-note">¥1,000</p>
+            <button class="primary-btn plan-buy-btn" data-plan-id="pack_1000" type="button">このプランを購入</button>
+          </article>
+          <article class="price-card price-card--2000">
+            <p class="price-kind">ONE-TIME</p>
+            <h3>2000円プラン</h3>
+            <p class="muted">140トークン</p>
+            <p class="price-note">¥2,000</p>
+            <button class="primary-btn plan-buy-btn" data-plan-id="pack_2000" type="button">このプランを購入</button>
+          </article>
+          <article class="price-card price-card--5000">
+            <p class="price-kind">ONE-TIME</p>
+            <h3>5000円プラン</h3>
+            <p class="muted">380トークン</p>
+            <p class="price-note">¥5,000</p>
+            <button class="primary-btn plan-buy-btn" data-plan-id="pack_5000" type="button">このプランを購入</button>
+          </article>
+          <article class="price-card price-card--subscription">
+            <p class="price-kind">PREMIUM PASS</p>
+            <h3>サブスク</h3>
+            <p class="muted">定期課金プラン</p>
+            <p class="price-note">毎月1100円でプレミアムに加入</p>
+            <button class="primary-btn plan-buy-btn" data-plan-id="subscription" type="button">サブスク登録</button>
+          </article>
+        </div>
+      </section>
+
+      <p id="purchaseFlash" class="flash hidden"></p>
+    </main>
+  </body>
+</html>
